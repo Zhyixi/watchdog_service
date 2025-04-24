@@ -1,0 +1,32 @@
+services:
+  watchdog_prod:
+    build:
+      context: .
+      dockerfile: python_env/Dockerfile
+    image: watchdog
+    container_name: watchdog_${ENV}
+    working_dir: /app
+    restart: always
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+      - ENV=${ENV}
+      - http_proxy=
+      - https_proxy=
+    # runtime: nvidia
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - capabilities: [gpu]
+    volumes:
+      - .:/app
+    entrypoint: /app/entrypoint.sh
+    networks:
+      - gad_watchdog_network
+
+networks:
+  gad_watchdog_network:
+    driver: bridge
+    name: ${network_name}
