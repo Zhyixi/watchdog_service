@@ -12,3 +12,6 @@ tqdm==4.66.4
 apscheduler
 python-dotenv
 watchdog
+fastapi[standard]
+cffi
+dependency_injector

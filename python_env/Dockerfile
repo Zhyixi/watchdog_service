@@ -7,17 +7,17 @@ ENV LD_LIBRARY_PATH /usr/local/cuda/lib64:$LD_LIBRARY_PATH
 # 设置非交互式前端，避免用户交互提示
 ENV DEBIAN_FRONTEND=noninteractive
 
-
 # 安装必要的软件和 Python 3.11
+# 安裝 Python 3.11 相關
 RUN apt-get update && apt-get install -y \
     software-properties-common \
     wget \
     vim \
+    curl \
     nano \
     python3.11 \
     python3.11-venv \
     python3.11-dev \
-    python3-pip \
     libpq-dev \
     unixodbc \
     unixodbc-dev \
@@ -32,6 +32,15 @@ RUN apt-get update && apt-get install -y \
     pkg-config \
     libcairo2-dev \
     && rm -rf /var/lib/apt/lists/*
+
+# 設定 python 與 pip 為 Python 3.11 版（修正 pip3.11 錯誤）
+# 安裝 pip，並確認 pip3.11 存在
+RUN curl -sS https://bootstrap.pypa.io/get-pip.py | python3.11 && \
+    python3.11 -m pip --version && \
+    ln -sf /usr/bin/python3.11 /usr/bin/python && \
+    ln -sf $(which pip3.11) /usr/bin/pip
+
+
 
 RUN locale-gen en_US.UTF-8
 ENV LANG en_US.UTF-8
@@ -52,10 +61,6 @@ RUN mkdir -p /root/.ssh && echo "Host *\n    StrictHostKeyChecking no" > /root/.
 # 使用 sshpass 复制 SSH 密钥到目标主机
 RUN sshpass -p '123' ssh-copy-id -o StrictHostKeyChecking=no aauser@10.128.128.177
 
-# 创建符号链接，将 python 和 pip 指向 Python 3.11 和 pip3
-RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1 \
-    && update-alternatives --install /usr/bin/pip pip /usr/bin/pip3 1
 WORKDIR /app
 COPY ./python_env/requirements.txt /app
-RUN python -m pip install --no-cache-dir -r requirements.txt
-
+RUN python3.11 -m pip install --no-cache-dir -r requirements.txt

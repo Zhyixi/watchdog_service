@@ -1,32 +1,49 @@
 services:
-  watchdog_prod:
+  watchdog:
     build:
       context: .
       dockerfile: python_env/Dockerfile
     image: watchdog
-    container_name: watchdog_${ENV}
+    container_name: ${project_prefix}_${ENV}
     working_dir: /app
     restart: always
     environment:
-      - NVIDIA_VISIBLE_DEVICES=all
-      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
-      - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
       - ENV=${ENV}
       - http_proxy=
       - https_proxy=
-    # runtime: nvidia
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices:
-    #         - capabilities: [gpu]
+    ports:
+      - "8000:8000"
     volumes:
       - .:/app
     entrypoint: /app/entrypoint.sh
     networks:
-      - gad_watchdog_network
+      - watchdog_network
+    depends_on:
+      - watchdog_mysql
+  
+  watchdog_mysql:
+    image: mysql:latest
+    tty: true
+    stdin_open: true
+    container_name: ${project_prefix}_mysql_${ENV}
+    restart: always
+    init: true
+    ports:
+      - "${MYSQL_PORT}:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+      - ./db/mysql_data:/var/lib/mysql
+      # - ${base_path}/${mysql_config}:/etc/mysql/conf.d/my.cnf
+      - ./db/mysql_logs:/var/log/mysql
+    networks:
+      - watchdog_network
+
 
 networks:
-  gad_watchdog_network:
+  watchdog_network:
     driver: bridge
     name: ${network_name}
