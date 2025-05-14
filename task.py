@@ -21,16 +21,12 @@ container.wire(modules=[__name__])
 DPCT_URL_PROD = "http://10.129.148.55:44009/health"
 PEFACA_URL_PROD = "http://10.129.128.25:43999/api/v1/common/check_backend"
 
-to_emails = ["Sean_Chang@compal.com"]
-# "AlvinYC_Chen@compal.com"
-# "Simpson_Huang@compal.com",
-                # "Melody_Wu@compal.com",
-                # "KellyK_Huang@compal.com"
-cc_emails=["Sean_Chang@compal.com"]
-
-bcc_emails = ["Sean_Chang@compal.com"]
+to_emails = ["KellyK_Huang@compal.com", "Sean_Chang@compal.com", "Simpson_Huang@compal.com", "Melody_Wu@compal.com",]
+cc_emails=["AlvinYC_Chen@compal.com"]
+bcc_emails = []
 sender_password="140B93e84!"
 sender_email="Sean_Chang@compal.com"
+
 async def check_backend_status(url):
     try:
         response = requests.get(url, timeout=5)
@@ -51,7 +47,7 @@ async def test_task(table_manager: TableManagerRepository):
     table_manager.insert_dataframe(df=pd.DataFrame({"datetime":[now], "status":[f"{faca_prod_status}"]}), table_name="pefaca_status")
     if not faca_prod_status:
         send_internal_email(
-            subject=f"{now}: DPCT 系統錯誤(測試)",
+            subject=f"{now}: FACA 系統錯誤 prod",
             body=f"請確認服務狀態",
             to_emails=to_emails,
             cc_emails=cc_emails,
@@ -64,7 +60,7 @@ async def test_task(table_manager: TableManagerRepository):
     table_manager.insert_dataframe(df=pd.DataFrame({"datetime":[now], "status":[f"{dpct_prod_status}"]}), table_name="dpct_status")
     if not dpct_prod_status:
         send_internal_email(
-            subject=f"{now}: DPCT 系統錯誤(測試)",
+            subject=f"{now}: DPCT 系統錯誤 prod",
             body=f"請確認服務狀態",
             to_emails=to_emails,
             cc_emails=cc_emails,
