@@ -27,15 +27,33 @@ bcc_emails = []
 sender_password="140B93e84!"
 sender_email="Sean_Chang@compal.com"
 
-async def check_backend_status(url):
+
+
+async def check_backend_status(url, retries=3, delay=5):
+    for attempt in range(1, retries + 1):
+        try:
+            response = await asyncio.to_thread(requests.get, url, timeout=5)
+            response.raise_for_status()
+            _ = response.json()
+            return True
+        except requests.exceptions.RequestException as e:
+            logging.info(f"❌ Attempt {attempt} failed: {e}")
+            if attempt < retries:
+                await asyncio.sleep(delay)
+            else:
+                logging.info("❌ Failed to connect after 3 attempts.")
+                return False
+
+async def is_ollama_alive(url="http://10.109.35.10:11434/api/tags"):
     try:
-        response = requests.get(url, timeout=5)
-        response.raise_for_status()  # 如果 status_code 非 2xx，會丟出例外
-        data = response.json()
+        response = requests.get(url, timeout=3)
+        response.raise_for_status()
         return True
-    except requests.exceptions.RequestException as e:
-        print(f"❌ Failed to connect to backend: {e}")
+    except requests.RequestException as e:
+        print(f"❌ Ollama not responding: {e}")
         return False
+
+
 
 
 async def test_task(table_manager: TableManagerRepository):
@@ -68,11 +86,19 @@ async def test_task(table_manager: TableManagerRepository):
             sender_email=sender_email,
             sender_password=sender_password
         )
-    
-    
-    
-    
-
+    # 10.109.35.10 ollama
+    ollama_10_status = await is_ollama_alive(url="http://10.109.35.10:11434/api/tags")
+    table_manager.insert_dataframe(df=pd.DataFrame({"datetime":[now], "status":[f"{ollama_10_status}"]}), table_name="ollama_10_status")
+    if not ollama_10_status:
+        send_internal_email(
+            subject=f"{now}: 10.109.35.10 prod ollama service warning",
+            body=f"請確認服務狀態",
+            to_emails=to_emails,
+            cc_emails=cc_emails,
+            bcc_emails = bcc_emails,
+            sender_email=sender_email,
+            sender_password=sender_password
+        )
     
 if __name__ == "__main__":
     asyncio.run(test_task())
