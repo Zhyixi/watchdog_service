@@ -20,6 +20,8 @@ container.wire(modules=[__name__])
 
 DPCT_URL_PROD = "http://10.129.148.55:44009/health"
 PEFACA_URL_PROD = "http://10.129.128.25:43999/api/v1/common/check_backend"
+DPM_URL_PROD = "http://10.109.35.11:44007/api/v1/common/check_backend"
+
 
 to_emails = ["KellyK_Huang@compal.com", "Sean_Chang@compal.com", "Simpson_Huang@compal.com", "Melody_Wu@compal.com",]
 cc_emails=["AlvinYC_Chen@compal.com"]
@@ -86,6 +88,20 @@ async def test_task(table_manager: TableManagerRepository):
             sender_email=sender_email,
             sender_password=sender_password
         )
+    # DPM
+    dpm_prod_status = await check_backend_status(DPM_URL_PROD)
+    table_manager.insert_dataframe(df=pd.DataFrame({"datetime":[now], "status":[f"{dpm_prod_status}"]}), table_name="dpm_status")
+    if not dpm_prod_status:
+        send_internal_email(
+            subject=f"{now}: DPM 系統錯誤 prod",
+            body=f"請確認服務狀態",
+            to_emails=to_emails,
+            cc_emails=cc_emails,
+            bcc_emails = bcc_emails,
+            sender_email=sender_email,
+            sender_password=sender_password
+        )
+        
     # 10.109.35.10 ollama
     ollama_10_status = await is_ollama_alive(url="http://10.109.35.10:11434/api/tags")
     table_manager.insert_dataframe(df=pd.DataFrame({"datetime":[now], "status":[f"{ollama_10_status}"]}), table_name="ollama_10_status")
