@@ -5,9 +5,8 @@ if [ "$ENV" == "prod" ]; then
     cd fast_api_service
     uvicorn main:app --host 0.0.0.0 --port 8000 --reload &
     cd ..
+    sleep infinity
     wait
-    # sleep infinity
-    
 elif [ "$ENV" == "dev" ]; then
     echo "開發環境..."
     sleep infinity
