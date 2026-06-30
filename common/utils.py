@@ -157,9 +157,9 @@ def send_internal_email(subject: str, body: str,
                         to_emails: list,
                         cc_emails: list = None,
                         bcc_emails: list = None,
-                        smtp_server="smtp.compal.com",
-                        smtp_port=587,
-                        sender_email="Sean_Chang@compal.com",
+                        smtp_server="10.110.15.79",
+                        smtp_port=25,
+                        sender_email="GAD_notifier@compal.com",
                         sender_password="你的密碼"):
     """
     寄送公司內部 email，支援 To / Cc / Bcc
@@ -195,9 +195,10 @@ def send_internal_email(subject: str, body: str,
     try:
         with smtplib.SMTP(smtp_server, smtp_port) as server:
             server.starttls()
-            server.login(sender_email, sender_password)
+            # server.login(sender_email, sender_password)
             server.sendmail(sender_email, all_recipients, message.as_string())
             logging.info("✅ 郵件成功寄出！")
+            pass
     except Exception as e:
         logging.info(f"❌ 發信失敗：{e}")
 

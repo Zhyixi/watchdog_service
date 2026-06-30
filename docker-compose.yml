@@ -11,6 +11,8 @@ services:
       - ENV=${ENV}
       - http_proxy=
       - https_proxy=
+      - JWT_SECRET=${JWT_SECRET:-watchdog-change-me-in-production}
+      - WATCHDOG_SENDER_PASSWORD=${WATCHDOG_SENDER_PASSWORD:-xxxxxx}
     ports:
       - "8000:8000"
     volumes:
@@ -37,8 +39,21 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
       - ./db/mysql_data:/var/lib/mysql
-      # - ${base_path}/${mysql_config}:/etc/mysql/conf.d/my.cnf
       - ./db/mysql_logs:/var/log/mysql
+    networks:
+      - watchdog_network
+
+  watchdog_frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: watchdog_frontend
+    container_name: ${project_prefix}_frontend_${ENV}
+    restart: always
+    ports:
+      - "8502:8502"
+    depends_on:
+      - watchdog
     networks:
       - watchdog_network
 

@@ -12,6 +12,10 @@ from contextlib import asynccontextmanager
 import warnings
 from sqlalchemy.exc import SAWarning
 from containers import Container
+from api.auth import router as auth_router
+from api.monitors import router as monitors_router
+from api.dashboard import router as dashboard_router
+from api.settings import router as settings_router
 
 # 忽略 SQLAlchemy 的 SAWarning
 warnings.filterwarnings("ignore", category=SAWarning)
@@ -39,47 +43,79 @@ def job_listener(event):
 scheduler.add_listener(job_listener, EVENT_JOB_EXECUTED | EVENT_JOB_ERROR)
 
 
+def _get_schedule_cron(db) -> str:
+    from repositories.monitor_repository import SettingsRepository
+    with db.session() as session:
+        settings_repo = SettingsRepository(session)
+        settings_repo.ensure_defaults()
+        return settings_repo.get_global_settings()["default_schedule_cron"]
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from services.auth_config import auth_status
+
+    logging.info("Auth status: %s", auth_status())
     logging.info("Starting scheduler...")
-    table_manager = container.table_manager_repository()
-    await task.test_task(table_manager=table_manager)
-    # 啟動排程
+    db = container.sql_db()
+    import models.watchdog_models  # noqa: F401
+    db.create_database()
+
+    try:
+        from scripts.init_db import create_tables, seed_monitors, seed_notification_defaults
+        create_tables(db)
+        seed_monitors(db)
+        seed_notification_defaults(db)
+    except Exception:
+        logging.exception("DB bootstrap failed")
+
+    await task.run_scheduled_checks()
     scheduler.start()
-    # scheduler.add_job(task.test_task, 'cron', hour=6, minute=0, second=0, kwargs={'table_manager': table_manager})
+    cron_minutes = _get_schedule_cron(db)
     scheduler.add_job(
-        task.test_task,
+        task.run_scheduled_checks,
         trigger='cron',
-        minute='0,5,10,15,20,25,30,35,40,45,50,55',
-        kwargs={'table_manager': table_manager}
+        minute=cron_minutes,
+        id='watchdog_scheduled_checks',
+        replace_existing=True,
     )
-    logging.info("Scheduler started and job added.")
+    logging.info("Scheduler started with cron minute=%s", cron_minutes)
     yield
     scheduler.shutdown()
 
 
 app = FastAPI(title="watchdog",
-                summary="etl",
+                summary="Watchdog monitoring management API",
                 lifespan=lifespan)
 # TEST! DI 注入依賴
 container = Container()
-container.wire(modules=["task"])
+container.wire(modules=["task", "api.deps", "api.monitors", "api.dashboard", "api.settings"])
 db = container.sql_db()
-db.create_database()
 app.container = container
+
 # CORS 設定
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://localhost:8502",
+        "http://127.0.0.1:8502",
+        "*",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+API_PREFIX = "/api/v1"
+app.include_router(auth_router, prefix=API_PREFIX)
+app.include_router(monitors_router, prefix=API_PREFIX)
+app.include_router(dashboard_router, prefix=API_PREFIX)
+app.include_router(settings_router, prefix=API_PREFIX)
+
 # 測試排程任務
 @app.get("/run-index")
 async def run_index():
-    asyncio.create_task(task.test_task())
+    asyncio.create_task(task.run_scheduled_checks())
     return {"message": "Index task started"}
 
 # 啟動測試

@@ -15,3 +15,5 @@ watchdog
 fastapi[standard]
 cffi
 dependency_injector
+ldap3
+PyJWT
