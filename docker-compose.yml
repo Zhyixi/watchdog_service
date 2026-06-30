@@ -1,9 +1,9 @@
 services:
   watchdog:
-    build:
-      context: .
-      dockerfile: python_env/Dockerfile
-    image: watchdog
+    image: watchdog:prod
+    # build:
+    #   context: .
+    #   dockerfile: python_env/Dockerfile
     container_name: ${project_prefix}_${ENV}
     working_dir: /app
     restart: always
@@ -44,19 +44,26 @@ services:
       - watchdog_network
 
   watchdog_frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    image: watchdog_frontend
+    image: node:20-alpine
     container_name: ${project_prefix}_frontend_${ENV}
+    working_dir: /app
     restart: always
+    environment:
+      - VITE_API_PROXY=http://watchdog:8000
     ports:
       - "8502:8502"
+    volumes:
+      - ./frontend:/app
+      - watchdog_frontend_node_modules:/app/node_modules
+    entrypoint: ["/bin/sh", "/app/entrypoint.sh"]
     depends_on:
       - watchdog
     networks:
       - watchdog_network
 
+
+volumes:
+  watchdog_frontend_node_modules:
 
 networks:
   watchdog_network:

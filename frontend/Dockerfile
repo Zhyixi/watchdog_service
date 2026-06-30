@@ -1,11 +1,10 @@
-FROM node:20-alpine AS build
-WORKDIR /app
-COPY package.json ./
-RUN npm install
-COPY . .
-RUN npm run build
+# 開發模式：掛載 ./frontend 後由 entrypoint 啟動 Vite，改 code 即時生效
+FROM node:20-alpine
 
-FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
+WORKDIR /app
+
+RUN apk add --no-cache bash
+
 EXPOSE 8502
+
+ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

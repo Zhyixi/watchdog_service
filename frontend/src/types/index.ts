@@ -13,6 +13,20 @@ export interface AuthStatus {
   message: string;
 }
 
+export interface RunCheckResult {
+  monitor_id: number;
+  monitor_name: string;
+  monitor_code: string;
+  is_ok: boolean;
+  status: 'ok' | 'fail';
+  response_time_ms?: number | null;
+  status_code?: number | null;
+  error_message?: string | null;
+  checked_at: string;
+  alert_state?: string | null;
+  notifications?: string[];
+}
+
 export interface Monitor {
   id: number;
   name: string;
@@ -26,7 +40,11 @@ export interface Monitor {
   expected_status: number;
   is_enabled: boolean;
   notify_on_failure: boolean;
+  notify_on_recovery: boolean;
   notify_cooldown_min: number;
+  failure_threshold: number;
+  remind_interval_hours: number;
+  alert_state?: string;
   schedule_cron?: string | null;
   environment: string;
   description?: string | null;
@@ -46,9 +64,26 @@ export interface CheckLog {
   status_code?: number | null;
 }
 
+export interface Incident {
+  id: number;
+  monitor_id: number;
+  monitor_name: string;
+  monitor_code: string;
+  status: 'open' | 'resolved';
+  started_at: string;
+  resolved_at?: string | null;
+  duration_minutes?: number | null;
+  failure_count: number;
+  first_error?: string | null;
+  last_error?: string | null;
+  owner_notifications_sent: number;
+  escalation_sent: boolean;
+}
+
 export interface DashboardData {
   global_enabled: boolean;
   default_schedule_cron: string;
+  open_incidents: number;
   monitors: Array<{
     id: number;
     name: string;
@@ -75,6 +110,11 @@ export interface NotificationConfig {
   to_emails: string[];
   cc_emails: string[];
   bcc_emails: string[];
+  escalation_enabled: boolean;
+  escalation_after_minutes: number;
+  escalation_to_emails: string[];
+  escalation_cc_emails: string[];
+  escalation_bcc_emails: string[];
   sender_email?: string | null;
   sender_password_env_key: string;
   slack_webhook_url?: string | null;

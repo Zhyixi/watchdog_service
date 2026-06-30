@@ -3,18 +3,30 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createMonitor, fetchMonitor, updateMonitor } from '../api/client';
 
+function parseOptionalJson(value: unknown, fieldLabel: string) {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${fieldLabel} 必須是合法 JSON`);
+  }
+}
+
 export default function MonitorFormPage() {
   const { id } = useParams();
   const isNew = id === 'new';
   const monitorId = isNew ? null : Number(id);
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const [monitorCode, setMonitorCode] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!monitorId) return;
     fetchMonitor(monitorId)
       .then((monitor) => {
+        setMonitorCode(monitor.code);
         form.setFieldsValue({
           ...monitor,
           headers: monitor.headers ? JSON.stringify(monitor.headers, null, 2) : '',
@@ -29,20 +41,25 @@ export default function MonitorFormPage() {
     try {
       const payload = {
         ...values,
-        headers: values.headers ? JSON.parse(String(values.headers)) : null,
-        body: values.body ? JSON.parse(String(values.body)) : null,
+        headers: parseOptionalJson(values.headers, 'Headers'),
+        body: parseOptionalJson(values.body, 'Body'),
       };
+      delete payload.code;
       if (isNew) {
         await createMonitor(payload);
-        message.success('已新增');
+        message.success('已新增監測項目');
       } else if (monitorId) {
         await updateMonitor(monitorId, payload);
-        message.success('已更新');
+        message.success('已更新監測項目');
       }
       navigate('/monitors');
     } catch (error: unknown) {
+      if (error instanceof Error && error.message.includes('JSON')) {
+        message.error(error.message);
+        return;
+      }
       const detail = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      message.error(detail || '儲存失敗，請確認 JSON 格式');
+      message.error(detail || '儲存失敗，請確認欄位內容');
     } finally {
       setLoading(false);
     }
@@ -62,18 +79,22 @@ export default function MonitorFormPage() {
           expected_status: 200,
           is_enabled: true,
           notify_on_failure: true,
-          notify_cooldown_min: 30,
+          notify_on_recovery: true,
+          failure_threshold: 2,
+          remind_interval_hours: 8,
           environment: 'prod',
         }}
       >
-        <Form.Item name="name" label="名稱" rules={[{ required: true }]}>
-          <Input />
+        <Form.Item name="name" label="名稱" rules={[{ required: true, message: '請輸入名稱' }]}>
+          <Input placeholder="例如 vllm(10.110.209.16)" />
         </Form.Item>
-        <Form.Item name="code" label="代碼" rules={[{ required: true }]}>
-          <Input disabled={!isNew} />
-        </Form.Item>
-        <Form.Item name="url" label="URL" rules={[{ required: true }]}>
-          <Input />
+        {!isNew && (
+          <Form.Item label="系統代碼" extra="由系統自動產生，用於記錄檢查結果（不需手動填寫）">
+            <Input value={monitorCode} readOnly style={{ background: '#f5f5f5' }} />
+          </Form.Item>
+        )}
+        <Form.Item name="url" label="URL" rules={[{ required: true, message: '請輸入 URL' }]}>
+          <Input placeholder="http://10.110.209.16:8080/health" />
         </Form.Item>
         <Space wrap style={{ width: '100%' }}>
           <Form.Item name="check_type" label="檢查類型" rules={[{ required: true }]}>
@@ -98,10 +119,10 @@ export default function MonitorFormPage() {
             <Input style={{ width: 120 }} />
           </Form.Item>
         </Space>
-        <Form.Item name="headers" label="Headers (JSON)">
+        <Form.Item name="headers" label="Headers (JSON，可留空)">
           <Input.TextArea rows={3} placeholder='{"Content-Type":"application/json"}' />
         </Form.Item>
-        <Form.Item name="body" label="Body (JSON, POST 用)">
+        <Form.Item name="body" label="Body (JSON, POST 用，可留空)">
           <Input.TextArea rows={5} />
         </Form.Item>
         <Form.Item name="description" label="描述">
@@ -114,8 +135,14 @@ export default function MonitorFormPage() {
           <Form.Item name="notify_on_failure" label="失敗通知" valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="notify_cooldown_min" label="通知冷卻 (分)">
-            <InputNumber min={0} max={1440} />
+          <Form.Item name="notify_on_recovery" label="恢復通知" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+          <Form.Item name="failure_threshold" label="連續失敗次數">
+            <InputNumber min={1} max={20} />
+          </Form.Item>
+          <Form.Item name="remind_interval_hours" label="異常提醒間隔(h)">
+            <InputNumber min={1} max={168} />
           </Form.Item>
         </Space>
         <Space>

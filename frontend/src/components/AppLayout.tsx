@@ -1,5 +1,5 @@
 import { Layout, Menu, Typography, Button, Space } from 'antd';
-import { DashboardOutlined, SettingOutlined, UnorderedListOutlined, LogoutOutlined } from '@ant-design/icons';
+import { DashboardOutlined, SettingOutlined, UnorderedListOutlined, LogoutOutlined, AlertOutlined } from '@ant-design/icons';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -10,6 +10,8 @@ export default function AppLayout() {
   const { user, logout } = useAuth();
   const selected = location.pathname.startsWith('/monitors')
     ? '/monitors'
+    : location.pathname.startsWith('/incidents')
+      ? '/incidents'
     : location.pathname.startsWith('/settings')
       ? '/settings'
       : '/';
@@ -25,6 +27,7 @@ export default function AppLayout() {
           items={[
             { key: '/', icon: <DashboardOutlined />, label: <Link to="/">Dashboard</Link> },
             { key: '/monitors', icon: <UnorderedListOutlined />, label: <Link to="/monitors">監測項目</Link> },
+            { key: '/incidents', icon: <AlertOutlined />, label: <Link to="/incidents">事件紀錄</Link> },
             { key: '/settings', icon: <SettingOutlined />, label: <Link to="/settings">設定</Link> },
           ]}
         />

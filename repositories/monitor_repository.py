@@ -133,6 +133,10 @@ class MonitorRepository:
         monitor.last_notified_at = datetime.datetime.utcnow()
         self._session.commit()
 
+    def save_alert_state(self, monitor: WatchdogMonitor) -> None:
+        self._session.commit()
+        self._session.refresh(monitor)
+
 
 class SettingsRepository:
     def __init__(self, session: Session):

@@ -9,6 +9,7 @@ import DashboardPage from './pages/DashboardPage';
 import MonitorsPage from './pages/MonitorsPage';
 import MonitorFormPage from './pages/MonitorFormPage';
 import MonitorDetailPage from './pages/MonitorDetailPage';
+import IncidentsPage from './pages/IncidentsPage';
 import SettingsPage from './pages/SettingsPage';
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
                 <Route path="/monitors/new" element={<MonitorFormPage />} />
                 <Route path="/monitors/:id/edit" element={<MonitorFormPage />} />
                 <Route path="/monitors/:id" element={<MonitorDetailPage />} />
+                <Route path="/incidents" element={<IncidentsPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>
             </Route>

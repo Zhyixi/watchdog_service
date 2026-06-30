@@ -36,6 +36,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setLoading(false);
+    }, 10000);
+
     fetchAuthStatus()
       .then(async (status) => {
         setAuthEnabled(status.enabled);
@@ -53,7 +57,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthEnabled(false);
         applyGuestMode();
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        window.clearTimeout(timeout);
+        setLoading(false);
+      });
+
+    return () => window.clearTimeout(timeout);
   }, []);
 
   const value = useMemo<AuthContextValue>(

@@ -4,11 +4,13 @@ import type {
   GlobalSettings,
   Monitor,
   NotificationConfig,
+  RunCheckResult,
   UserInfo,
 } from '../types';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '',
+  timeout: 15000,
 });
 
 api.interceptors.request.use((config) => {
@@ -89,7 +91,7 @@ export async function toggleMonitor(id: number, is_enabled: boolean) {
 }
 
 export async function runMonitorNow(id: number) {
-  const { data } = await api.post(`/api/v1/monitors/${id}/run-now`);
+  const { data } = await api.post<RunCheckResult>(`/api/v1/monitors/${id}/run-now`);
   return data;
 }
 
@@ -118,5 +120,25 @@ export async function fetchNotificationConfigs() {
 
 export async function upsertNotificationConfig(payload: Partial<NotificationConfig>) {
   const { data } = await api.put<NotificationConfig>('/api/v1/settings/notifications', payload);
+  return data;
+}
+
+export async function fetchMonitorNotifications(monitorId: number) {
+  const { data } = await api.get<NotificationConfig>(`/api/v1/monitors/${monitorId}/notifications`);
+  return data;
+}
+
+export async function updateMonitorNotifications(monitorId: number, payload: Partial<NotificationConfig>) {
+  const { data } = await api.put<NotificationConfig>(`/api/v1/monitors/${monitorId}/notifications`, {
+    ...payload,
+    monitor_id: monitorId,
+  });
+  return data;
+}
+
+export async function fetchIncidents(params?: { monitor_id?: number; status?: string }) {
+  const { data } = await api.get<{ items: import('../types').Incident[]; total: number }>('/api/v1/incidents', {
+    params,
+  });
   return data;
 }

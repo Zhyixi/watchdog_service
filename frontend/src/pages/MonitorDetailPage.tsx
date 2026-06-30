@@ -1,10 +1,11 @@
-import { Card, Descriptions, Table, Tag, Typography, message } from 'antd';
-import { useEffect, useState } from 'react';
+import { Button, Card, Descriptions, Space, Table, Tag, Typography, message } from 'antd';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import dayjs from 'dayjs';
-import { fetchMonitor, fetchMonitorHistory } from '../api/client';
+import { fetchMonitor, fetchMonitorHistory, runMonitorNow } from '../api/client';
 import type { CheckLog, Monitor } from '../types';
+import { showCheckResult } from '../utils/checkResult';
 
 export default function MonitorDetailPage() {
   const { id } = useParams();
@@ -12,17 +13,55 @@ export default function MonitorDetailPage() {
   const [monitor, setMonitor] = useState<Monitor | null>(null);
   const [logs, setLogs] = useState<CheckLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [checking, setChecking] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!monitorId) return;
+    setLoading(true);
+    try {
+      const [m, history] = await Promise.all([fetchMonitor(monitorId), fetchMonitorHistory(monitorId, 24)]);
+      setMonitor(m);
+      setLogs(history.items);
+    } catch {
+      message.error('載入詳情失敗');
+    } finally {
+      setLoading(false);
+    }
+  }, [monitorId]);
 
   useEffect(() => {
-    if (!monitorId) return;
-    Promise.all([fetchMonitor(monitorId), fetchMonitorHistory(monitorId, 24)])
-      .then(([m, history]) => {
-        setMonitor(m);
-        setLogs(history.items);
-      })
-      .catch(() => message.error('載入詳情失敗'))
-      .finally(() => setLoading(false));
-  }, [monitorId]);
+    load();
+  }, [load]);
+
+  const handleRunNow = async () => {
+    if (!monitor) return;
+    setChecking(true);
+    try {
+      const result = await runMonitorNow(monitor.id);
+      showCheckResult(result);
+      setMonitor({
+        ...monitor,
+        last_status: result.is_ok,
+        last_checked_at: result.checked_at,
+      });
+      setLogs((prev) => [
+        {
+          id: Date.now(),
+          monitor_id: monitor.id,
+          checked_at: result.checked_at,
+          is_ok: result.is_ok,
+          response_time_ms: result.response_time_ms,
+          status_code: result.status_code,
+          error_message: result.error_message,
+        },
+        ...prev,
+      ]);
+    } catch {
+      message.error('立即檢查失敗');
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const chartData = [...logs]
     .reverse()
@@ -34,9 +73,14 @@ export default function MonitorDetailPage() {
 
   return (
     <div>
-      <Typography.Title level={3}>
-        <Link to="/monitors">監測項目</Link> / {monitor?.name}
-      </Typography.Title>
+      <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          <Link to="/monitors">監測項目</Link> / {monitor?.name}
+        </Typography.Title>
+        <Button type="primary" loading={checking} onClick={handleRunNow}>
+          立即檢查
+        </Button>
+      </Space>
       <Card loading={loading} style={{ marginBottom: 16 }}>
         {monitor && (
           <Descriptions column={2} bordered size="small">
@@ -44,7 +88,13 @@ export default function MonitorDetailPage() {
             <Descriptions.Item label="URL">{monitor.url}</Descriptions.Item>
             <Descriptions.Item label="類型">{monitor.check_type}</Descriptions.Item>
             <Descriptions.Item label="最新狀態">
-              {monitor.last_status === true ? <Tag color="success">OK</Tag> : monitor.last_status === false ? <Tag color="error">FAIL</Tag> : <Tag>未知</Tag>}
+              {monitor.last_status === true ? (
+                <Tag color="success">OK · 正常運作</Tag>
+              ) : monitor.last_status === false ? (
+                <Tag color="error">FAIL · 異常</Tag>
+              ) : (
+                <Tag>未知</Tag>
+              )}
             </Descriptions.Item>
             <Descriptions.Item label="上次檢查">{monitor.last_checked_at}</Descriptions.Item>
             <Descriptions.Item label="啟用">{monitor.is_enabled ? '是' : '否'}</Descriptions.Item>

@@ -1,9 +1,9 @@
 import logging
 
 from containers import Container
+from repositories.incident_repository import IncidentRepository
 from repositories.monitor_repository import MonitorRepository, SettingsRepository
 from services.monitor_executor import MonitorExecutor
-from services.notification_service import NotificationService
 
 container = Container()
 container.wire(modules=[__name__])
@@ -21,7 +21,8 @@ async def run_scheduled_checks(table_manager=None):
             return {"skipped": True}
 
         monitor_repo = MonitorRepository(session)
-        executor = MonitorExecutor(monitor_repo, NotificationService(monitor_repo, settings_repo))
+        incident_repo = IncidentRepository(session)
+        executor = MonitorExecutor(monitor_repo, settings_repo, incident_repo)
         results = await executor.run_all_enabled()
         logging.info("Scheduled checks completed: %s monitors", len(results))
         return {"checked": len(results), "results": results}

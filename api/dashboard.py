@@ -4,7 +4,8 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
-from api.deps import get_current_user, get_monitor_repo, get_settings_repo
+from api.deps import get_current_user, get_db_session, get_monitor_repo, get_settings_repo
+from repositories.incident_repository import IncidentRepository
 from repositories.monitor_repository import MonitorRepository, SettingsRepository
 from schemas.watchdog_schemas import DashboardMonitorSummary, DashboardResponse
 
@@ -16,8 +17,10 @@ async def get_dashboard(
     _: Annotated[dict[str, Any], Depends(get_current_user)],
     monitor_repo: MonitorRepository = Depends(get_monitor_repo),
     settings_repo: SettingsRepository = Depends(get_settings_repo),
+    session=Depends(get_db_session),
 ):
     settings = settings_repo.get_global_settings()
+    incident_repo = IncidentRepository(session)
     monitors = monitor_repo.list_monitors()
     summaries = []
     healthy = 0
@@ -44,6 +47,7 @@ async def get_dashboard(
     return DashboardResponse(
         global_enabled=settings["global_enabled"],
         default_schedule_cron=settings["default_schedule_cron"],
+        open_incidents=incident_repo.count_open_incidents(),
         monitors=summaries,
         total_monitors=len(monitors),
         enabled_monitors=enabled,

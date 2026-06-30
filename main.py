@@ -15,6 +15,7 @@ from containers import Container
 from api.auth import router as auth_router
 from api.monitors import router as monitors_router
 from api.dashboard import router as dashboard_router
+from api.incidents import router as incidents_router
 from api.settings import router as settings_router
 
 # 忽略 SQLAlchemy 的 SAWarning
@@ -63,7 +64,10 @@ async def lifespan(app: FastAPI):
 
     try:
         from scripts.init_db import create_tables, seed_monitors, seed_notification_defaults
+        from scripts.migrate_phase2 import migrate as migrate_phase2
+
         create_tables(db)
+        migrate_phase2()
         seed_monitors(db)
         seed_notification_defaults(db)
     except Exception:
@@ -110,6 +114,7 @@ API_PREFIX = "/api/v1"
 app.include_router(auth_router, prefix=API_PREFIX)
 app.include_router(monitors_router, prefix=API_PREFIX)
 app.include_router(dashboard_router, prefix=API_PREFIX)
+app.include_router(incidents_router, prefix=API_PREFIX)
 app.include_router(settings_router, prefix=API_PREFIX)
 
 # 測試排程任務

@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { deleteMonitor, fetchMonitors, runMonitorNow, toggleMonitor } from '../api/client';
 import type { Monitor } from '../types';
+import { showCheckResult } from '../utils/checkResult';
 
 export default function MonitorsPage() {
   const [monitors, setMonitors] = useState<Monitor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [checkingId, setCheckingId] = useState<number | null>(null);
   const navigate = useNavigate();
 
   const load = async () => {
@@ -23,6 +25,29 @@ export default function MonitorsPage() {
   useEffect(() => {
     load();
   }, []);
+
+  const handleRunNow = async (row: Monitor) => {
+    setCheckingId(row.id);
+    try {
+      const result = await runMonitorNow(row.id);
+      showCheckResult(result);
+      setMonitors((prev) =>
+        prev.map((item) =>
+          item.id === row.id
+            ? {
+                ...item,
+                last_status: result.is_ok,
+                last_checked_at: result.checked_at,
+              }
+            : item,
+        ),
+      );
+    } catch {
+      message.error(`${row.name} 檢查失敗，請確認 API 連線`);
+    } finally {
+      setCheckingId(null);
+    }
+  };
 
   return (
     <div>
@@ -49,6 +74,7 @@ export default function MonitorsPage() {
             render: (v: boolean | null) =>
               v === true ? <Tag color="success">OK</Tag> : v === false ? <Tag color="error">FAIL</Tag> : <Tag>未知</Tag>,
           },
+          { title: '上次檢查', dataIndex: 'last_checked_at', width: 180 },
           {
             title: '啟用',
             dataIndex: 'is_enabled',
@@ -70,14 +96,7 @@ export default function MonitorsPage() {
                 <Button size="small" onClick={() => navigate(`/monitors/${row.id}/edit`)}>
                   編輯
                 </Button>
-                <Button
-                  size="small"
-                  onClick={async () => {
-                    await runMonitorNow(row.id);
-                    message.success('已觸發檢查');
-                    load();
-                  }}
-                >
+                <Button size="small" loading={checkingId === row.id} onClick={() => handleRunNow(row)}>
                   立即檢查
                 </Button>
                 <Popconfirm

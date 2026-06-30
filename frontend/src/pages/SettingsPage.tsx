@@ -1,4 +1,4 @@
-import { Button, Card, Form, Input, Switch, Typography, message } from 'antd';
+import { Button, Card, Divider, Form, Input, InputNumber, Switch, Typography, message } from 'antd';
 import { useEffect, useState } from 'react';
 import {
   fetchGlobalSettings,
@@ -7,6 +7,17 @@ import {
   upsertNotificationConfig,
 } from '../api/client';
 import type { GlobalSettings, NotificationConfig } from '../types';
+
+function splitEmails(value: unknown) {
+  return String(value || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function emailsToText(value?: string[]) {
+  return (value || []).join(', ');
+}
 
 export default function SettingsPage() {
   const [globalForm] = Form.useForm();
@@ -21,9 +32,12 @@ export default function SettingsPage() {
         if (globalConfig) {
           notifyForm.setFieldsValue({
             ...globalConfig,
-            to_emails: globalConfig.to_emails.join(', '),
-            cc_emails: globalConfig.cc_emails.join(', '),
-            bcc_emails: globalConfig.bcc_emails.join(', '),
+            to_emails: emailsToText(globalConfig.to_emails),
+            cc_emails: emailsToText(globalConfig.cc_emails),
+            bcc_emails: emailsToText(globalConfig.bcc_emails),
+            escalation_to_emails: emailsToText(globalConfig.escalation_to_emails),
+            escalation_cc_emails: emailsToText(globalConfig.escalation_cc_emails),
+            escalation_bcc_emails: emailsToText(globalConfig.escalation_bcc_emails),
           });
         }
       })
@@ -39,18 +53,14 @@ export default function SettingsPage() {
   const saveNotify = async (values: Record<string, unknown>) => {
     const payload: Partial<NotificationConfig> = {
       monitor_id: null,
-      to_emails: String(values.to_emails || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      cc_emails: String(values.cc_emails || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      bcc_emails: String(values.bcc_emails || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      to_emails: splitEmails(values.to_emails),
+      cc_emails: splitEmails(values.cc_emails),
+      bcc_emails: splitEmails(values.bcc_emails),
+      escalation_enabled: Boolean(values.escalation_enabled),
+      escalation_after_minutes: Number(values.escalation_after_minutes || 60),
+      escalation_to_emails: splitEmails(values.escalation_to_emails),
+      escalation_cc_emails: splitEmails(values.escalation_cc_emails),
+      escalation_bcc_emails: splitEmails(values.escalation_bcc_emails),
       sender_email: values.sender_email as string,
       sender_password_env_key: values.sender_password_env_key as string,
     };
@@ -74,17 +84,41 @@ export default function SettingsPage() {
           </Button>
         </Form>
       </Card>
-      <Card title="預設通知設定" loading={loading}>
-        <Form form={notifyForm} layout="vertical" onFinish={saveNotify}>
-          <Form.Item name="to_emails" label="To emails (逗號分隔)">
+      <Card title="全域通知設定（預設 Owners）" loading={loading}>
+        <Form
+          form={notifyForm}
+          layout="vertical"
+          onFinish={saveNotify}
+          initialValues={{ escalation_after_minutes: 60, escalation_enabled: false }}
+        >
+          <Typography.Title level={5}>Level 1 Owners</Typography.Title>
+          <Form.Item name="to_emails" label="Owners To (逗號分隔)">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Form.Item name="cc_emails" label="CC emails">
+          <Form.Item name="cc_emails" label="Owners CC">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Form.Item name="bcc_emails" label="BCC emails">
+          <Form.Item name="bcc_emails" label="Owners BCC">
             <Input.TextArea rows={2} />
           </Form.Item>
+          <Divider />
+          <Typography.Title level={5}>Level 2 升級通知（可選）</Typography.Title>
+          <Form.Item name="escalation_enabled" label="啟用升級通知" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+          <Form.Item name="escalation_after_minutes" label="異常持續幾分鐘後升級">
+            <InputNumber min={1} max={10080} addonAfter="分鐘" />
+          </Form.Item>
+          <Form.Item name="escalation_to_emails" label="升級 To (逗號分隔，可留空)">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item name="escalation_cc_emails" label="升級 CC">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item name="escalation_bcc_emails" label="升級 BCC">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Divider />
           <Form.Item name="sender_email" label="寄件者 Email">
             <Input />
           </Form.Item>

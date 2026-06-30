@@ -5,6 +5,9 @@ from __future__ import annotations
 import argparse
 import datetime
 import logging
+import sys
+
+sys.path.extend([".", ".."])
 
 from sqlalchemy import inspect, text
 
@@ -143,6 +146,11 @@ def seed_notification_defaults(db: Database) -> None:
                     ],
                     cc_emails=[],
                     bcc_emails=[],
+                    escalation_enabled=False,
+                    escalation_after_minutes=60,
+                    escalation_to_emails=[],
+                    escalation_cc_emails=[],
+                    escalation_bcc_emails=[],
                     sender_email="GAD_notifier_dog@compal.com",
                     sender_password_env_key="WATCHDOG_SENDER_PASSWORD",
                 )

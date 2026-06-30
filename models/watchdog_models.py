@@ -31,7 +31,15 @@ class WatchdogMonitor(Base):
     expected_status = Column(Integer, nullable=False, default=200)
     is_enabled = Column(Boolean, nullable=False, default=True)
     notify_on_failure = Column(Boolean, nullable=False, default=True)
+    notify_on_recovery = Column(Boolean, nullable=False, default=True)
     notify_cooldown_min = Column(Integer, nullable=False, default=30)
+    failure_threshold = Column(Integer, nullable=False, default=2)
+    remind_interval_hours = Column(Integer, nullable=False, default=8)
+    alert_state = Column(String(16), nullable=False, default="ok")
+    consecutive_failures = Column(Integer, nullable=False, default=0)
+    alert_started_at = Column(DateTime, nullable=True)
+    last_owner_notified_at = Column(DateTime, nullable=True)
+    escalation_notified = Column(Boolean, nullable=False, default=False)
     schedule_cron = Column(String(64), nullable=True)
     environment = Column(String(32), nullable=False, default="prod")
     description = Column(Text, nullable=True)
@@ -68,9 +76,30 @@ class WatchdogNotificationConfig(Base):
     to_emails = Column(JSON, nullable=False, default=list)
     cc_emails = Column(JSON, nullable=False, default=list)
     bcc_emails = Column(JSON, nullable=False, default=list)
+    escalation_enabled = Column(Boolean, nullable=False, default=False)
+    escalation_after_minutes = Column(Integer, nullable=False, default=60)
+    escalation_to_emails = Column(JSON, nullable=False, default=list)
+    escalation_cc_emails = Column(JSON, nullable=False, default=list)
+    escalation_bcc_emails = Column(JSON, nullable=False, default=list)
     sender_email = Column(String(255), nullable=True)
     sender_password_env_key = Column(String(128), nullable=False, default="WATCHDOG_SENDER_PASSWORD")
     slack_webhook_url = Column(String(512), nullable=True)
+
+
+class WatchdogIncident(Base):
+    __tablename__ = "watchdog_incidents"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    monitor_id = Column(Integer, ForeignKey("watchdog_monitors.id"), nullable=False, index=True)
+    status = Column(String(16), nullable=False, default="open", index=True)
+    started_at = Column(DateTime, nullable=False, index=True)
+    resolved_at = Column(DateTime, nullable=True)
+    failure_count = Column(Integer, nullable=False, default=0)
+    first_error = Column(Text, nullable=True)
+    last_error = Column(Text, nullable=True)
+    owner_notifications_sent = Column(Integer, nullable=False, default=0)
+    escalation_sent = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
 
 
 class WatchdogGlobalSetting(Base):

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime
 import logging
 import time
 from typing import Any
@@ -10,16 +9,22 @@ from typing import Any
 import requests
 
 from models.watchdog_models import WatchdogMonitor
-from repositories.monitor_repository import MonitorRepository
-from services.notification_service import NotificationService
+from repositories.incident_repository import IncidentRepository
+from repositories.monitor_repository import MonitorRepository, SettingsRepository
+from services.alert_service import AlertService
 
 logger = logging.getLogger(__name__)
 
 
 class MonitorExecutor:
-    def __init__(self, monitor_repo: MonitorRepository, notification_service: NotificationService):
+    def __init__(
+        self,
+        monitor_repo: MonitorRepository,
+        settings_repo: SettingsRepository,
+        incident_repo: IncidentRepository,
+    ):
         self._monitor_repo = monitor_repo
-        self._notification_service = notification_service
+        self._alert_service = AlertService(settings_repo, incident_repo)
 
     def _execute_http_check(self, monitor: WatchdogMonitor) -> tuple[bool, int | None, str | None, int | None]:
         headers = monitor.headers or {}
@@ -57,22 +62,28 @@ class MonitorExecutor:
             error_message=error_message,
             status_code=status_code,
         )
-        if not is_ok and monitor.notify_on_failure:
-            await self._notification_service.notify_failure(monitor, error_message)
+        alert_result = await self._alert_service.process_check_result(monitor, is_ok, error_message)
+        self._monitor_repo.save_alert_state(monitor)
         logger.info(
-            "Monitor %s (%s): ok=%s response_ms=%s",
+            "Monitor %s (%s): ok=%s alert_state=%s notifications=%s",
             monitor.code,
             monitor.name,
             is_ok,
-            response_time_ms,
+            alert_result.get("alert_state"),
+            alert_result.get("notifications"),
         )
         return {
             "monitor_id": monitor.id,
+            "monitor_name": monitor.name,
+            "monitor_code": monitor.code,
             "is_ok": is_ok,
+            "status": "ok" if is_ok else "fail",
             "response_time_ms": response_time_ms,
             "error_message": error_message,
             "status_code": status_code,
             "checked_at": log.checked_at,
+            "alert_state": alert_result.get("alert_state"),
+            "notifications": alert_result.get("notifications", []),
         }
 
     async def run_all_enabled(self) -> list[dict[str, Any]]:
